@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>النينجا الصاعد - Ninja Climb</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0; padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #030712;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .stats-bar {
+            position: absolute;
+            top: 15px; width: 100%;
+            max-width: 400px;
+            display: flex; justify-content: space-between;
+            padding: 0 15px; z-index: 10;
+            pointer-events: none;
+        }
+
+        .stat-box {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 6px 14px; border-radius: 16px;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .stat-label { font-size: 10px; color: #94a3b8; letter-spacing: 1px; }
+        .stat-value { font-size: 18px; font-weight: 800; color: #38bdf8; }
+        .coins-value { color: #fbbf24; }
+
+        #game-container {
+            position: relative;
+            width: 100%; max-width: 400px;
+            height: 100vh; max-height: 700px;
+            background: linear-gradient(180deg, #0f172a 0%, #030712 100%);
+            border-left: 8px solid #334155;
+            border-right: 8px solid #334155;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9);
+            overflow: hidden; cursor: pointer;
+        }
+
+        #effects-canvas {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none; z-index: 4;
+        }
+
+        .ninja-character {
+            position: absolute;
+            width: 40px; height: 40px;
+            background: #ef4444; border-radius: 10px;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+            z-index: 5; transition: left 0.08s linear;
+        }
+
+        .ninja-character::before {
+            content: ''; position: absolute;
+            top: 10px; left: 0; width: 100%; height: 10px;
+            background: #0f172a;
+        }
+
+        .ninja-eyes {
+            position: absolute; top: 12px; left: 7px;
+            width: 26px; height: 6px;
+            display: flex; justify-content: space-between; z-index: 2;
+        }
+
+        .ninja-eyes::before, .ninja-eyes::after {
+            content: ''; width: 5px; height: 5px;
+            background: #ffffff; border-radius: 50%;
+        }
+
+        .acc-head {
+            position: absolute; top: -18px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 20px; z-index: 7; pointer-events: none;
+        }
+
+        .acc-face {
+            position: absolute; top: 8px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 16px; z-index: 8; pointer-events: none;
+        }
+
+        .acc-body {
+            position: absolute; bottom: -8px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 16px; z-index: 6; pointer-events: none;
+        }
+
+        .obstacle {
+            position: absolute; height: 22px;
+            background: linear-gradient(90deg, #475569, #334155);
+            border: 2px solid #64748b; border-radius: 6px; z-index: 3;
+        }
+
+        .gem {
+            position: absolute; width: 22px; height: 22px;
+            background: linear-gradient(135deg, #f59e0b, #fbbf24);
+            transform: rotate(45deg); border: 2px solid #fef08a;
+            box-shadow: 0 0 12px #f59e0b; z-index: 3;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { transform: rotate(45deg) scale(0.9); }
+            100% { transform: rotate(45deg) scale(1.1); }
+        }
+
+        #level-up-toast {
+            position: absolute; top: 35%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: linear-gradient(135deg, #38bdf8, #0284c7);
+            color: #ffffff; padding: 12px 28px; border-radius: 50px;
+            font-size: 20px; font-weight: 900;
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.8);
+            transition: transform 0.3s ease; z-index: 20;
+            pointer-events: none; text-align: center;
+        }
+
+        #level-up-toast.show { transform: translate(-50%, -50%) scale(1); }
+
+        .modal {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(3, 7, 18, 0.92); backdrop-filter: blur(10px);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 100; opacity: 0; pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal.active { opacity: 1; pointer-events: auto; }
+
+        .modal-card {
+            background: #0f172a; padding: 22px; border-radius: 24px;
+            text-align: center; max-width: 360px; width: 90%;
+            border: 1px solid #1e293b;
+        }
+
+        .btn {
+            width: 100%; padding: 12px; margin: 5px 0;
+            font-size: 14px; font-weight: bold; border: none;
+            border-radius: 12px; cursor: pointer; transition: all 0.2s ease;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+
+        .btn:active { transform: scale(0.96); }
+        .btn-ad { background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; }
+        .btn-triple { background: linear-gradient(135deg, #a855f7, #7e22ce); color: #ffffff; }
+        .btn-restart { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #ffffff; }
+        .btn-lobby { background: linear-gradient(135deg, #64748b, #475569); color: #ffffff; }
+        .btn-shop { background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; }
+
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #start-menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 50;
+        }
+
+        .character-preview-wrap {
+            width: 60px; height: 60px; margin-bottom: 25px;
+            position: relative; animation: bounce 1.2s infinite alternate ease-in-out;
+        }
+
+        @keyframes bounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-15px); }
+        }
+
+        .shop-tabs {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 5px; margin-bottom: 12px;
+        }
+
+        .tab-btn {
+            padding: 8px 4px; background: #1e293b;
+            border: 1px solid #334155; color: #94a3b8;
+            border-radius: 8px; cursor: pointer;
+            font-weight: bold; font-size: 11px;
+        }
+
+        .tab-btn.active {
+            background: #10b981; color: #ffffff; border-color: #10b981;
+        }
+
+        .shop-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 10px; max-height: 250px; overflow-y: auto;
+            padding: 8px; margin-bottom: 15px;
+            background: #030712; border-radius: 12px; border: 1px solid #1e293b;
+        }
+
+        .shop-item {
+            aspect-ratio: 1; border-radius: 10px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            border: 2px solid #334155; cursor: pointer;
+            position: relative; background: #0f172a;
+        }
+
+        .shop-item.owned { border-color: #38bdf8; }
+        .shop-item.equipped { border-color: #10b981; background: rgba(16, 185, 129, 0.2); }
+        .shop-item .price-tag { font-size: 9px; color: #fbbf24; margin-top: 4px; font-weight: bold; }
+
+        #ad-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: #030712; z-index: 200;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center; display: none;
+        }
+
+        .ad-timer {
+            position: absolute; top: 25px; right: 25px;
+            background: rgba(255,255,255,0.1); padding: 8px 18px;
+            border-radius: 30px; font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="stats-bar">
+        <div class="stat-box">
+            <div class="stat-label">المستوى</div>
+            <div class="stat-value" id="level-val">1</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">النقاط</div>
+            <div class="stat-value" id="score-val">0</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">العملات 🪙</div>
+            <div class="stat-value coins-value" id="coins-val">0</div>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <canvas id="effects-canvas"></canvas>
+        
+        <div id="ninja" class="ninja-character">
+            <div class="ninja-eyes"></div>
+            <div id="ninja-head" class="acc-head"></div>
+            <div id="ninja-face" class="acc-face"></div>
+            <div id="ninja-body" class="acc-body"></div>
+        </div>
+
+        <div id="level-up-toast">
+            ⚡ تسريع المستوى! ⚡<br><span style="font-size: 14px;">المستوى <span id="toast-lvl">1</span></span>
+        </div>
+
+        <!-- اللوبي / القائمة الرئيسية -->
+        <div id="start-menu">
+            <h1 style="color: #38bdf8; margin-bottom: 20px; font-weight: 900;">النينجا الصاعد</h1>
+            
+            <div class="character-preview-wrap">
+                <div id="ninja-preview" class="ninja-character" style="position: relative; width: 60px; height: 60px; border-radius: 14px;">
+                    <div class="ninja-eyes" style="top: 18px; left: 10px; width: 40px; height: 10px;"></div>
+                    <div id="prev-head" class="acc-head" style="font-size: 26px; top: -24px;"></div>
+                    <div id="prev-face" class="acc-face" style="font-size: 20px; top: 12px;"></div>
+                    <div id="prev-body" class="acc-body" style="font-size: 20px; bottom: -12px;"></div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; width: 85%; max-width: 300px;">
+                <button class="btn btn-restart" style="flex: 2;" onclick="startGameFromMenu()">▶ بدء اللعب</button>
+                <button class="btn btn-shop" style="flex: 1;" onclick="openShop()">🛒 المتجر</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة المتجر -->
+    <div class="modal" id="shop-modal">
+        <div class="modal-card">
+            <h2 style="color: #10b981; margin-bottom: 8px;">دولاب الملابس 🛍️</h2>
+            
+            <div class="shop-tabs">
+                <button class="tab-btn active" id="tab-head" onclick="switchShopTab('head')">الرأس 👒</button>
+                <button class="tab-btn" id="tab-face" onclick="switchShopTab('face')">الوجه 🕶️</button>
+                <button class="tab-btn" id="tab-body" onclick="switchShopTab('body')">الجسم 👔</button>
+                <button class="tab-btn" id="tab-color" onclick="switchShopTab('color')">الألوان 🎨</button>
+            </div>
+
+            <div class="shop-grid" id="shop-grid"></div>
+
+            <button class="btn btn-restart" onclick="closeShop()">إغلاق المتجر</button>
+        </div>
+    </div>
+
+    <!-- نافذة الخسارة -->
+    <div class="modal" id="game-over-modal">
+        <div class="modal-card">
+            <h2 style="color:#ef4444; font-size: 24px; margin-bottom: 8px;">سقط النينجا! 💥</h2>
+            <p style="color:#94a3b8; font-size: 14px; margin-bottom: 12px;">
+                المستوى: <b id="final-level" style="color:#38bdf8">1</b> | النقاط: <b id="final-score" style="color:#38bdf8">0</b><br>
+                عملات الجولة: <b id="session-coins" style="color:#fbbf24">0</b> 🪙
+            </p>
+            
+            <!-- أزرار الخيارات -->
+            <button class="btn btn-ad" id="btn-revive" onclick="watchAdToRevive()">🎬 إحياء النينجا (<span id="revive-count">2</span> متبقي)</button>
+            <button class="btn btn-triple" id="btn-triple" onclick="watch3AdsToDoubleAndRevive()">🎬🎬🎬 تدبيل العملات + إحياء (3 إعلانات)</button>
+            <button class="btn btn-restart" onclick="restartGame()">🔄 محاولة جديدة</button>
+            <button class="btn btn-lobby" onclick="returnToLobby()">🏠 العودة للوبي</button>
+        </div>
+    </div>
+
+    <!-- شاشة عرض الإعلانات -->
+    <div id="ad-overlay">
+        <div class="ad-timer" id="ad-timer">جاري عرض الإعلان... (5)</div>
+        <h2 style="color: #f59e0b; font-size: 30px;" id="ad-title">📺 إعلان مموّل</h2>
+        <p style="margin-top: 12px; color: #94a3b8;" id="ad-status-text">سيتم استكمال اللعب فوراً...</p>
+    </div>
+
+    <script>
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'jump') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(350, now);
+                osc.frequency.exponentialRampToValueAtTime(750, now + 0.08);
+                gain.gain.setValueAtTime(0.25, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                osc.start(now); osc.stop(now + 0.08);
+            } else if (type === 'gem') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(783.99, now + 0.12);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(40, now + 0.2);
+                gain.gain.setValueAtTime(0.4, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            }
+        }
+
+        const container = document.getElementById('game-container');
+        const ninja = document.getElementById('ninja');
+        const ninjaHead = document.getElementById('ninja-head');
+        const ninjaFace = document.getElementById('ninja-face');
+        const ninjaBody = document.getElementById('ninja-body');
+        
+        const prevHead = document.getElementById('prev-head');
+        const prevFace = document.getElementById('prev-face');
+        const prevBody = document.getElementById('prev-body');
+        const ninjaPreview = document.getElementById('ninja-preview');
+
+        const scoreVal = document.getElementById('score-val');
+        const levelVal = document.getElementById('level-val');
+        const coinsVal = document.getElementById('coins-val');
+        const levelUpToast = document.getElementById('level-up-toast');
+        const toastLvl = document.getElementById('toast-lvl');
+
+        const modal = document.getElementById('game-over-modal');
+        const shopModal = document.getElementById('shop-modal');
+        const startMenu = document.getElementById('start-menu');
+        const finalScore = document.getElementById('final-score');
+        const finalLevel = document.getElementById('final-level');
+        const sessionCoins = document.getElementById('session-coins');
+        const adOverlay = document.getElementById('ad-overlay');
+        const adTimerDisplay = document.getElementById('ad-timer');
+        const canvas = document.getElementById('effects-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // حفظ البيانات
+        let totalCoins = parseInt(localStorage.getItem('ninja_coins')) || 0;
+        let ownedHead = JSON.parse(localStorage.getItem('ninja_owned_head')) || [-1];
+        let currentHead = parseInt(localStorage.getItem('ninja_head')) || -1;
+
+        let ownedFace = JSON.parse(localStorage.getItem('ninja_owned_face')) || [-1];
+        let currentFace = parseInt(localStorage.getItem('ninja_face')) || -1;
+
+        let ownedBody = JSON.parse(localStorage.getItem('ninja_owned_body')) || [-1];
+        let currentBody = parseInt(localStorage.getItem('ninja_body')) || -1;
+
+        let ownedColors = JSON.parse(localStorage.getItem('ninja_owned_colors')) || [0];
+        let currentColor = parseInt(localStorage.getItem('ninja_color')) || 0;
+
+        let activeTab = 'head';
+
+        let containerWidth = container.clientWidth;
+        let containerHeight = container.clientHeight;
+        canvas.width = containerWidth; canvas.height = containerHeight;
+
+        const ninjaSize = 40;
+        const wallLeftX = 0;
+        let wallRightX = containerWidth - ninjaSize;
+
+        let score = 0;
+        let level = 1;
+        let speed = 4.5;
+        let nextSpeedIncreaseScore = 1000;
+
+        let collectedSessionCoins = 0;
+        let isGameOver = false;
+        let isGameStarted = false;
+        let currentSide = 'left';
+        let lastObstacleSide = '';
+
+        // شروط الإعلانات المحددة
+        let revivesLeft = 2; // مرتين فقط إعادة إحياء
+        let canTripleReward = true; // مرة واحدة فقط للجيم تدبيل العملات + إحياء
+
+        let obstacles = [];
+        let gems = [];
+        let particles = [];
+        let spawnCounter = 0;
+        let animationFrameId = null;
+
+        const ninjaY = containerHeight - 140;
+
+        // 50 لون نقي ومتميز 100% بدون أي تكرار
+        const colorsList = [];
+        for(let i=0; i<50; i++) {
+            colorsList.push(`hsl(${(i * 7.2) % 360}, 85%, 52%)`);
+        }
+
+        // قبعات وملحقات ممتازة وبدون أي عنصر متكرر
+        const headItems = ['👒','🎩','🎓','👑','🪖','⛑️','🧢','👨‍🌾','🪶','🧙‍♂️','🤠','🪔','🎅','👨‍🍳','🥷'];
+        const faceItems = ['🕶️','👓','🧔','🥸','😷','🥽','🖤','⚡','⭐','🔥','💢','✨','👺','👁️','🥊'];
+        const bodyItems = ['👔','🎀','🎖️','🥋','🎗️','🎽','🩲','💎','🥇','🏅','📿','🎒','🛡️','👑','⚔️'];
+
+        function updateCoinsDisplay() {
+            coinsVal.textContent = totalCoins;
+            localStorage.setItem('ninja_coins', totalCoins);
+        }
+
+        function applyAppearance() {
+            const color = colorsList[currentColor];
+            ninja.style.background = color;
+            ninja.style.boxShadow = `0 0 12px ${color}`;
+            ninjaPreview.style.background = color;
+
+            ninjaHead.textContent = currentHead >= 0 ? headItems[currentHead] : '';
+            prevHead.textContent = currentHead >= 0 ? headItems[currentHead] : '';
+
+            ninjaFace.textContent = currentFace >= 0 ? faceItems[currentFace] : '';
+            prevFace.textContent = currentFace >= 0 ? faceItems[currentFace] : '';
+
+            ninjaBody.textContent = currentBody >= 0 ? bodyItems[currentBody] : '';
+            prevBody.textContent = currentBody >= 0 ? bodyItems[currentBody] : '';
+        }
+
+        window.addEventListener('resize', () => {
+            containerWidth = container.clientWidth;
+            containerHeight = container.clientHeight;
+            canvas.width = containerWidth; canvas.height = containerHeight;
+            wallRightX = containerWidth - ninjaSize;
+            setNinjaPosition();
+        });
+
+        function setNinjaPosition() {
+            ninja.style.top = ninjaY + 'px';
+            ninja.style.left = (currentSide === 'left' ? wallLeftX : wallRightX) + 'px';
+        }
+
+        container.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.modal') || e.target.closest('#start-menu')) return;
+            initAudio();
+            if (isGameOver || !isGameStarted) return;
+
+            playSound('jump');
+            const startX = currentSide === 'left' ? wallLeftX : wallRightX;
+            currentSide = (currentSide === 'left') ? 'right' : 'left';
+            
+            setNinjaPosition();
+            createParticles(startX + (currentSide === 'right' ? 0 : ninjaSize), ninjaY + ninjaSize / 2, '#38bdf8', 8);
+        });
+
+        function startGameFromMenu() {
+            startMenu.style.display = 'none';
+            isGameStarted = true;
+            startGame();
+        }
+
+        function startGame() {
+            score = 0; level = 1; speed = 4.5;
+            nextSpeedIncreaseScore = 1000;
+            collectedSessionCoins = 0;
+            isGameOver = false; currentSide = 'left';
+
+            revivesLeft = 2; // إعادة تعيين لـ 2 إعادة إحياء
+            canTripleReward = true; // إعادة تعيين تدبيل العملات
+
+            scoreVal.textContent = score;
+            levelVal.textContent = level;
+            updateCoinsDisplay();
+
+            document.querySelectorAll('.obstacle, .gem').forEach(e => e.remove());
+            obstacles = []; gems = []; particles = [];
+
+            setNinjaPosition(); applyAppearance();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            loop();
+        }
+
+        function spawnElements() {
+            spawnCounter++;
+
+            if (spawnCounter % Math.max(30, 60 - level * 2) === 0) {
+                let side = Math.random() > 0.5 ? 'left' : 'right';
+                if (side === lastObstacleSide && Math.random() < 0.8) {
+                    side = side === 'left' ? 'right' : 'left';
+                }
+                lastObstacleSide = side;
+
+                const obs = document.createElement('div');
+                obs.classList.add('obstacle');
+                const obsWidth = 75;
+                obs.style.width = obsWidth + 'px';
+                obs.style.top = '-30px';
+
+                if (side === 'left') obs.style.left = '0px';
+                else obs.style.right = '0px';
+
+                container.appendChild(obs);
+                obstacles.push({ element: obs, y: -30, side: side, width: obsWidth, height: 22 });
+            }
+
+            if (spawnCounter % 75 === 0) {
+                const gemSide = Math.random() > 0.5 ? 'left' : 'right';
+                const isNearObstacle = obstacles.some(obs => obs.y < 80 && obs.side === gemSide);
+                
+                if (!isNearObstacle) {
+                    const gem = document.createElement('div');
+                    gem.classList.add('gem');
+                    gem.style.top = '-30px';
+                    gem.style.left = gemSide === 'left' ? '12px' : (wallRightX + 4) + 'px';
+
+                    container.appendChild(gem);
+                    gems.push({ element: gem, y: -30, side: gemSide });
+                }
+            }
+        }
+
+        function loop() {
+            if (isGameOver || !isGameStarted) return;
+
+            score++;
+            scoreVal.textContent = score;
+
+            if (score >= nextSpeedIncreaseScore) {
+                level++;
+                speed += 0.5;
+                nextSpeedIncreaseScore += 1000;
+                levelVal.textContent = level;
+                toastLvl.textContent = level;
+
+                levelUpToast.classList.add('show');
+                setTimeout(() => levelUpToast.classList.remove('show'), 1200);
+            }
+
+            spawnElements();
+
+            const currentNinjaX = currentSide === 'left' ? wallLeftX : wallRightX;
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.y += speed;
+                obs.element.style.top = obs.y + 'px';
+
+                if (obs.y + obs.height >= ninjaY + 4 && obs.y <= ninjaY + ninjaSize - 4) {
+                    if ((obs.side === 'left' && currentNinjaX < obs.width - 4) || 
+                        (obs.side === 'right' && currentNinjaX + ninjaSize > containerWidth - obs.width + 4)) {
+                        gameOver(); return;
+                    }
+                }
+
+                if (obs.y > containerHeight) {
+                    obs.element.remove(); obstacles.splice(i, 1);
+                }
+            }
+
+            for (let i = gems.length - 1; i >= 0; i--) {
+                let g = gems[i];
+                g.y += speed;
+                g.element.style.top = g.y + 'px';
+
+                const gemX = g.side === 'left' ? 12 : wallRightX + 4;
+
+                if (Math.abs(g.y - ninjaY) < 30 && Math.abs(gemX - currentNinjaX) < 30) {
+                    playSound('gem');
+                    collectedSessionCoins += 2;
+                    totalCoins += 2;
+                    updateCoinsDisplay();
+
+                    createParticles(gemX + 11, g.y + 11, '#fbbf24', 12);
+                    g.element.remove(); gems.splice(i, 1);
+                    continue;
+                }
+
+                if (g.y > containerHeight) {
+                    g.element.remove(); gems.splice(i, 1);
+                }
+            }
+
+            updateParticles();
+            animationFrameId = requestAnimationFrame(loop);
+        }
+
+        function gameOver() {
+            playSound('hit'); isGameOver = true;
+            cancelAnimationFrame(animationFrameId);
+
+            finalScore.textContent = score;
+            finalLevel.textContent = level;
+            sessionCoins.textContent = collectedSessionCoins;
+
+            // تحديث حالة الأزرار حسب شروطك
+            const btnRevive = document.getElementById('btn-revive');
+            const btnTriple = document.getElementById('btn-triple');
+
+            document.getElementById('revive-count').textContent = revivesLeft;
+            btnRevive.disabled = revivesLeft <= 0;
+            btnTriple.disabled = !canTripleReward;
+
+            setTimeout(() => modal.classList.add('active'), 200);
+        }
+
+        // محاكاة نظام الإعلانات
+        function playSingleAd(adIndex, totalAds, onSingleAdDone) {
+            adOverlay.style.display = 'flex';
+            document.getElementById('ad-title').textContent = `📺 إعلان مموّل (${adIndex}/${totalAds})`;
+            let timeLeft = 5;
+            adTimerDisplay.textContent = `متبقي: ${timeLeft} ثوانٍ`;
+
+            if (window.Android && window.Android.showAd) {
+                window.Android.showAd();
+            }
+
+            let interval = setInterval(() => {
+                timeLeft--;
+                adTimerDisplay.textContent = `متبقي: ${timeLeft} ثوانٍ`;
+
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    onSingleAdDone();
+                }
+            }, 1000);
+        }
+
+        function runAdSequence(count, onAllCompleted) {
+            let currentAd = 1;
+            function nextAd() {
+                if (currentAd <= count) {
+                    playSingleAd(currentAd, count, () => {
+                        currentAd++;
+                        nextAd();
+                    });
+                } else {
+                    adOverlay.style.display = 'none';
+                    onAllCompleted();
+                }
+            }
+            nextAd();
+        }
+
+        // إحياء عادي (إعلان 1) - متاح مرتين
+        function watchAdToRevive() {
+            if (revivesLeft <= 0) return;
+            modal.classList.remove('active');
+            document.getElementById('ad-status-text').textContent = "جاري إحياء النينجا واستكمال اللعب...";
+
+            runAdSequence(1, () => {
+                revivesLeft--;
+                document.querySelectorAll('.obstacle').forEach(e => e.remove());
+                obstacles = []; isGameOver = false; loop();
+            });
+        }
+
+        // تدبيل عملات + إحياء (3 إعلانات متتالية) - متاح مرة واحدة فقط
+        function watch3AdsToDoubleAndRevive() {
+            if (!canTripleReward) return;
+            modal.classList.remove('active');
+            document.getElementById('ad-status-text').textContent = "مشاهدة 3 إعلانات لمضاعفة العملات والإحياء...";
+
+            runAdSequence(3, () => {
+                canTripleReward = false; // تعطيلها لما تبقى من الجولة
+                totalCoins += collectedSessionCoins; // مضاعفة العملات
+                collectedSessionCoins *= 2;
+                sessionCoins.textContent = collectedSessionCoins;
+                updateCoinsDisplay();
+
+                document.querySelectorAll('.obstacle').forEach(e => e.remove());
+                obstacles = []; isGameOver = false; loop();
+                alert("✨ تم مضاعفة العملات وإعادة إحياء النينجا بنجاح!");
+            });
+        }
+
+        function restartGame() {
+            modal.classList.remove('active'); startGame();
+        }
+
+        function returnToLobby() {
+            modal.classList.remove('active');
+            isGameStarted = false;
+            startMenu.style.display = 'flex';
+        }
+
+        /* برمجة المتجر */
+        function openShop() {
+            shopModal.classList.add('active'); renderShop();
+        }
+
+        function switchShopTab(tab) {
+            activeTab = tab;
+            ['head','face','body','color'].forEach(t => {
+                document.getElementById(`tab-${t}`).className = `tab-btn ${tab === t ? 'active' : ''}`;
+            });
+            renderShop();
+        }
+
+        function renderShop() {
+            const grid = document.getElementById('shop-grid');
+            grid.innerHTML = '';
+
+            let items = [], ownedList = [], currentEquipped = -1;
+
+            if (activeTab === 'head') { items = headItems; ownedList = ownedHead; currentEquipped = currentHead; }
+            else if (activeTab === 'face') { items = faceItems; ownedList = ownedFace; currentEquipped = currentFace; }
+            else if (activeTab === 'body') { items = bodyItems; ownedList = ownedBody; currentEquipped = currentBody; }
+
+            if (activeTab === 'color') {
+                for (let i = 0; i < colorsList.length; i++) {
+                    const item = document.createElement('div');
+                    item.className = 'shop-item';
+                    const isOwned = ownedColors.includes(i);
+                    const isEquipped = currentColor === i;
+
+                    if (isEquipped) item.classList.add('equipped');
+                    else if (isOwned) item.classList.add('owned');
+
+                    item.innerHTML = `
+                        <div style="width: 22px; height: 22px; background: ${colorsList[i]}; border-radius: 4px;"></div>
+                        <span class="price-tag">${isEquipped ? 'مُرتدى' : (isOwned ? 'لبس' : '250 🪙')}</span>
+                    `;
+                    item.onclick = () => selectOrBuy('color', i, 250);
+                    grid.appendChild(item);
+                }
+            } else {
+                for (let i = 0; i < items.length; i++) {
+                    const item = document.createElement('div');
+                    item.className = 'shop-item';
+                    const isOwned = ownedList.includes(i);
+                    const isEquipped = currentEquipped === i;
+
+                    if (isEquipped) item.classList.add('equipped');
+                    else if (isOwned) item.classList.add('owned');
+
+                    item.innerHTML = `
+                        <span style="font-size: 22px;">${items[i]}</span>
+                        <span class="price-tag">${isEquipped ? 'مُرتدى' : (isOwned ? 'لبس' : '250 🪙')}</span>
+                    `;
+                    item.onclick = () => selectOrBuy(activeTab, i, 250);
+                    grid.appendChild(item);
+                }
+            }
+        }
+
+        function selectOrBuy(type, index, price) {
+            if (type === 'head') {
+                if (ownedHead.includes(index)) { currentHead = currentHead === index ? -1 : index; }
+                else if (totalCoins >= price) { totalCoins -= price; ownedHead.push(index); currentHead = index; }
+                else return alert("عفواً، لا تملك عملات كافية (250 🪙)!");
+                localStorage.setItem('ninja_head', currentHead);
+                localStorage.setItem('ninja_owned_head', JSON.stringify(ownedHead));
+            } else if (type === 'face') {
+                if (ownedFace.includes(index)) { currentFace = currentFace === index ? -1 : index; }
+                else if (totalCoins >= price) { totalCoins -= price; ownedFace.push(index); currentFace = index; }
+                else return alert("عفواً، لا تملك عملات كافية (250 🪙)!");
+                localStorage.setItem('ninja_face', currentFace);
+                localStorage.setItem('ninja_owned_face', JSON.stringify(ownedFace));
+            } else if (type === 'body') {
+                if (ownedBody.includes(index)) { currentBody = currentBody === index ? -1 : index; }
+                else if (totalCoins >= price) { totalCoins -= price; ownedBody.push(index); currentBody = index; }
+                else return alert("عفواً، لا تملك عملات كافية (250 🪙)!");
+                localStorage.setItem('ninja_body', currentBody);
+                localStorage.setItem('ninja_owned_body', JSON.stringify(ownedBody));
+            } else if (type === 'color') {
+                if (ownedColors.includes(index)) { currentColor = index; }
+                else if (totalCoins >= price) { totalCoins -= price; ownedColors.push(index); currentColor = index; }
+                else return alert("عفواً، لا تملك عملات كافية (250 🪙)!");
+                localStorage.setItem('ninja_color', currentColor);
+                localStorage.setItem('ninja_owned_colors', JSON.stringify(ownedColors));
+            }
+
+            updateCoinsDisplay(); applyAppearance(); renderShop();
+        }
+
+        function closeShop() { shopModal.classList.remove('active'); }
+
+        function createParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
+                    radius: Math.random() * 3 + 2, color: color, alpha: 1, life: Math.random() * 15 + 10
+                });
+            }
+        }
+
+        function updateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy; p.alpha -= 1 / p.life;
+                if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+                ctx.save(); ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            }
+        }
+
+        window.onload = () => { applyAppearance(); updateCoinsDisplay(800106108); };
+    </script>
+</body>
+</html>
